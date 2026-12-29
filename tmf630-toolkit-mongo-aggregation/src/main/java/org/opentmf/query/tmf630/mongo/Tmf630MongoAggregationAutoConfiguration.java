@@ -1,5 +1,7 @@
 package org.opentmf.query.tmf630.mongo;
 
+import org.opentmf.query.tmf630.listquery.Tmf630ListQueryListener;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -18,9 +20,13 @@ public class Tmf630MongoAggregationAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   public Tmf630MongoCorrelatedSortExecutor tmf630MongoCorrelatedSortExecutor(
-      MongoTemplate mongoTemplate, Tmf630MongoAggregationProperties properties) {
+      MongoTemplate mongoTemplate,
+      Tmf630MongoAggregationProperties properties,
+      ObjectProvider<Tmf630ListQueryListener> listeners) {
     return new Tmf630MongoCorrelatedSortExecutor(
-        mongoTemplate, properties.getSimpleRich().getDefaultKey());
+        mongoTemplate,
+        properties.getSimpleRich().getDefaultKey(),
+        listeners.orderedStream().toList());
   }
 
   @Bean

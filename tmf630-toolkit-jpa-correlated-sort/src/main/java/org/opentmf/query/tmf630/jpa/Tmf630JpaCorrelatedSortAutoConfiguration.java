@@ -1,6 +1,7 @@
 package org.opentmf.query.tmf630.jpa;
 
 import jakarta.persistence.EntityManager;
+import org.opentmf.query.tmf630.listquery.Tmf630ListQueryListener;
 import org.opentmf.query.tmf630.paging.config.Tmf630PagingSettings;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -22,10 +23,13 @@ public class Tmf630JpaCorrelatedSortAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   public Tmf630JpaCorrelatedSortExecutor tmf630JpaCorrelatedSortExecutor(
-      EntityManager entityManager, ObjectProvider<Tmf630PagingSettings> pagingSettings) {
+      EntityManager entityManager,
+      ObjectProvider<Tmf630PagingSettings> pagingSettings,
+      ObjectProvider<Tmf630ListQueryListener> listeners) {
     Tmf630PagingSettings settings = pagingSettings.getIfAvailable();
     boolean nullsLast = settings != null && settings.nullsLast();
-    return new Tmf630JpaCorrelatedSortExecutor(entityManager, nullsLast);
+    return new Tmf630JpaCorrelatedSortExecutor(
+        entityManager, nullsLast, listeners.orderedStream().toList());
   }
 
   @Bean

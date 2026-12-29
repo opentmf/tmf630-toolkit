@@ -30,6 +30,8 @@ import org.opentmf.query.tmf630.exception.TmfPagingException;
 import org.opentmf.query.tmf630.jpa.SimpleRichSortTermParser.Aggregator;
 import org.opentmf.query.tmf630.jpa.SimpleRichSortTermParser.Hop;
 import org.opentmf.query.tmf630.jpa.SimpleRichSortTermParser.ParsedTerm;
+import org.opentmf.query.tmf630.listquery.Tmf630ListQueryListener;
+import org.opentmf.query.tmf630.listquery.Tmf630ListQueryReporter;
 import org.opentmf.query.tmf630.paging.TmfSort;
 import org.opentmf.query.tmf630.paging.TmfSortTerm;
 import org.springframework.data.domain.Page;
@@ -69,11 +71,23 @@ public class Tmf630JpaCorrelatedSortExecutor {
 
   private final EntityManager entityManager;
   private final boolean nullsLast;
+  private final Tmf630ListQueryReporter reporter;
   private final AtomicInteger aliasCounter = new AtomicInteger();
 
   public Tmf630JpaCorrelatedSortExecutor(EntityManager entityManager, boolean nullsLast) {
+    this(entityManager, nullsLast, List.of());
+  }
+
+  /**
+   * As the two-argument constructor, telling {@code listeners} about each list's total-count query.
+   *
+   * @since 3.7.0
+   */
+  public Tmf630JpaCorrelatedSortExecutor(
+      EntityManager entityManager, boolean nullsLast, List<Tmf630ListQueryListener> listeners) {
     this.entityManager = entityManager;
     this.nullsLast = nullsLast;
+    this.reporter = new Tmf630ListQueryReporter(listeners);
   }
 
   /**

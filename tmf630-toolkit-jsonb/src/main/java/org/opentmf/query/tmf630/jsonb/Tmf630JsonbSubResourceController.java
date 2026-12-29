@@ -4,6 +4,9 @@ import java.util.List;
 import java.util.Optional;
 import org.opentmf.query.tmf630.annotation.Tmf630Response;
 import org.opentmf.query.tmf630.filtering.TmfFilteringException;
+import org.opentmf.query.tmf630.listquery.Tmf630ListQueryListener;
+import org.opentmf.query.tmf630.listquery.Tmf630ListQueryReporter;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -50,6 +53,8 @@ public abstract class Tmf630JsonbSubResourceController<C, P> {
   protected final Class<C> childType;
   protected final Class<P> parentType;
 
+  private Tmf630ListQueryReporter reporter = Tmf630ListQueryReporter.NONE;
+
   protected Tmf630JsonbSubResourceController(
       JdbcClient jdbcClient,
       ObjectMapper objectMapper,
@@ -61,6 +66,17 @@ public abstract class Tmf630JsonbSubResourceController<C, P> {
     this.registry = registry;
     this.childType = childType;
     this.parentType = parentType;
+  }
+
+  /**
+   * The listeners told about each child list's total-count query. A setter, so a subclass's
+   * constructor stays as it is; Spring calls it when the application has any.
+   *
+   * @since 3.7.0
+   */
+  @Autowired(required = false)
+  public void setListQueryListeners(List<Tmf630ListQueryListener> listeners) {
+    this.reporter = new Tmf630ListQueryReporter(listeners);
   }
 
   /**

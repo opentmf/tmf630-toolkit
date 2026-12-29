@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import org.bson.Document;
 import org.opentmf.query.tmf630.annotation.Tmf630Response;
+import org.opentmf.query.tmf630.listquery.Tmf630ListQueryListener;
+import org.opentmf.query.tmf630.listquery.Tmf630ListQueryReporter;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -56,6 +59,8 @@ public abstract class Tmf630MongoSubResourceController<C, P> {
   private final Class<C> childType;
   private final Class<P> parentType;
 
+  private Tmf630ListQueryReporter reporter = Tmf630ListQueryReporter.NONE;
+
   protected Tmf630MongoSubResourceController(
       MongoOperations mongoOperations,
       MongoSplitEntityRegistry registry,
@@ -65,6 +70,17 @@ public abstract class Tmf630MongoSubResourceController<C, P> {
     this.registry = registry;
     this.childType = childType;
     this.parentType = parentType;
+  }
+
+  /**
+   * The listeners told about each child list's total-count query. A setter, so a subclass's
+   * constructor stays as it is; Spring calls it when the application has any.
+   *
+   * @since 3.7.0
+   */
+  @Autowired(required = false)
+  public void setListQueryListeners(List<Tmf630ListQueryListener> listeners) {
+    this.reporter = new Tmf630ListQueryReporter(listeners);
   }
 
   /**

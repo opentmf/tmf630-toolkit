@@ -16,6 +16,7 @@ import org.opentmf.query.tmf630.filtering.predicate.FieldPathResolver;
 import org.opentmf.query.tmf630.filtering.predicate.JacksonEnumTextReader;
 import org.opentmf.query.tmf630.filtering.predicate.PredicateFactory;
 import org.opentmf.query.tmf630.filtering.predicate.ValueConverter;
+import org.opentmf.query.tmf630.listquery.Tmf630ListQueryListener;
 import org.opentmf.query.tmf630.paging.config.Tmf630PagingSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -210,9 +211,14 @@ public class Tmf630JsonbAutoConfiguration {
       JdbcClient jdbcClient,
       ObjectProvider<ObjectMapper> objectMapper,
       JsonbEntityRegistry registry,
-      JsonbSortBuilder sortBuilder) {
+      JsonbSortBuilder sortBuilder,
+      ObjectProvider<Tmf630ListQueryListener> listeners) {
     return new Tmf630JsonbFilterExecutor(
-        jdbcClient, requireObjectMapper(objectMapper), registry, sortBuilder);
+        jdbcClient,
+        requireObjectMapper(objectMapper),
+        registry,
+        sortBuilder,
+        listeners.orderedStream().toList());
   }
 
   /**
