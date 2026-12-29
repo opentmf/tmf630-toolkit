@@ -27,6 +27,15 @@ All notable changes to `tmf630-toolkit` are documented in this file.
   subclass does not change.
 - README §18.
 
+### Changed: dependencies and build
+
+- Spring Boot 4.2.0 -> 4.2.1 (the imported BOM). With it, among others: Spring Framework 7.1.0 ->
+  7.1.1, Spring Data JPA 4.2.0 -> 4.2.1, Spring Data MongoDB 5.2.0 -> 5.2.1, Hibernate 7.4.15 ->
+  7.4.18, Jackson 3.1.8 -> 3.1.9, Micrometer 1.18.0 -> 1.18.1.
+- Build only: the toolkit is built with Maven 3.10.2 or a later 3.10.x (was 3.9.x); applications are
+  not affected. maven-surefire/failsafe 3.6.1 -> 3.7.0, maven-enforcer 3.7.0 -> 3.8.0, maven-source
+  3.4.0 -> 3.5.0, build-helper 3.8.0 -> 3.9.0.
+
 ## [3.6.0] - 2026-11-24
 
 ### Fixed (JPA): case-insensitive filters no longer depend on the JVM's default locale
