@@ -67,20 +67,20 @@
     <java.version>17</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.release>${java.version}</maven.compiler.release>
-    <spring-boot.version>4.2.0</spring-boot.version>
+    <spring-boot.version>4.2.1</spring-boot.version>
     <json-path.version>3.0.0</json-path.version>
     <querydsl.version>5.1.0</querydsl.version>
     <maven.compiler.plugin.version>3.16.0</maven.compiler.plugin.version>
-    <maven.surefire.plugin.version>3.6.1</maven.surefire.plugin.version>
-    <maven.failsafe.plugin.version>3.6.1</maven.failsafe.plugin.version>
+    <maven.surefire.plugin.version>3.7.0</maven.surefire.plugin.version>
+    <maven.failsafe.plugin.version>3.7.0</maven.failsafe.plugin.version>
     <jacoco.plugin.version>0.8.16</jacoco.plugin.version>
     <jacoco.min.covered.ratio>0.80</jacoco.min.covered.ratio>
-    <maven.enforcer.plugin.version>3.7.0</maven.enforcer.plugin.version>
-    <maven.source.plugin.version>3.4.0</maven.source.plugin.version>
+    <maven.enforcer.plugin.version>3.8.0</maven.enforcer.plugin.version>
+    <maven.source.plugin.version>3.5.0</maven.source.plugin.version>
     <maven.javadoc.plugin.version>3.12.0</maven.javadoc.plugin.version>
     <maven.gpg.plugin.version>3.2.8</maven.gpg.plugin.version>
     <maven.release.plugin.version>3.3.1</maven.release.plugin.version>
-    <build-helper.plugin.version>3.8.0</build-helper.plugin.version>
+    <build-helper.plugin.version>3.9.0</build-helper.plugin.version>
     <central.publishing.maven.plugin.version>0.12.0</central.publishing.maven.plugin.version>
     <sonar.maven.plugin.version>5.9.0.7382</sonar.maven.plugin.version>
     <failsafe.includes.pattern>**/*IT.java</failsafe.includes.pattern>
@@ -208,7 +208,8 @@
             <configuration>
               <rules>
                 <requireMavenVersion>
-                  <version>[3.9,3.10)</version>
+                  <version>[3.10.2,3.11)</version>
+                  <message>Build requires Maven 3.10.2 or a later 3.10.x.</message>
                 </requireMavenVersion>
                 <requireJavaVersion>
                   <version>[17,18)</version>

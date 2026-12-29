@@ -184,13 +184,13 @@ server-side.
 | Requirement    | Version                                     | Enforced by                                     |
 | -------------- | ------------------------------------------- | ----------------------------------------------- |
 | Java           | 17 (exact major; no 18+)                    | `maven-enforcer-plugin` — `[17,18)`             |
-| Maven          | 3.9.x                                       | `maven-enforcer-plugin` — `[3.9,3.10)`          |
-| Spring Boot    | 4.1.x and 4.2.x (BOM-aligned)               | Parent `pom.xml` `spring-boot.version=4.2.0`    |
+| Maven          | 3.10.2 or a later 3.10.x                    | `maven-enforcer-plugin` — `[3.10.2,3.11)`       |
+| Spring Boot    | 4.1.x and 4.2.x (BOM-aligned)               | Parent `pom.xml` `spring-boot.version=4.2.1`    |
 | Java persistence backend | JPA (any Hibernate-compatible dialect) **or** MongoDB 4.0+ | See [Prerequisites for attribute filtering](#prerequisites-for-attribute-filtering) |
 
 Consuming applications don't inherit the enforcer constraints — only the toolkit's own
-build is bounded to Java 17 and Maven 3.9.x. If you consume the released artifacts you
-just need Spring Boot 4.1.x or 4.2.x on your classpath: the toolkit is built against 4.2.0,
+build is bounded to Java 17 and Maven 3.10.x. If you consume the released artifacts you
+just need Spring Boot 4.1.x or 4.2.x on your classpath: the toolkit is built against 4.2.1,
 and its whole test suite also passes against 4.1.2 (`-Dspring-boot.version=4.1.2`).
 
 ## Prerequisites for attribute filtering
@@ -4197,11 +4197,11 @@ tests and integration tests but stops before installation, so a downstream proje
 building against the current `-SNAPSHOT` would not find the artifacts.
 
 **Snapshot normalization is off** for every build of this repository: `.mvn/maven.config`
-carries `-Daether.artifactResolver.snapshotNormalization=false` (Maven 3.9.x, the enforcer's
-range). With it, a resolved timestamped snapshot stays its own file instead of being copied over
-the shared `<artifactId>-<base>-SNAPSHOT.jar`, which a second build on the same machine would
-rewrite under this one's running JVM. The enforcer stops every build at `validate` when the line
-is missing or overridden on the command line.
+carries `-Daether.artifactResolver.snapshotNormalization=false`. With it, a resolved timestamped
+snapshot stays its own file instead of being copied over the shared
+`<artifactId>-<base>-SNAPSHOT.jar`, which a second build on the same machine would rewrite under
+this one's running JVM. The enforcer stops every build at `validate` when the line is missing or
+overridden on the command line.
 
 ### JSONB combination suite
 
