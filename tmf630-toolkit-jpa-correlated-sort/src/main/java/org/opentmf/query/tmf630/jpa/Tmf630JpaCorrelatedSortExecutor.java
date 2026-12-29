@@ -15,6 +15,7 @@ import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.JPQLQuery;
 import com.querydsl.jpa.impl.JPAQuery;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
@@ -30,6 +31,8 @@ import org.opentmf.query.tmf630.exception.TmfPagingException;
 import org.opentmf.query.tmf630.jpa.SimpleRichSortTermParser.Aggregator;
 import org.opentmf.query.tmf630.jpa.SimpleRichSortTermParser.Hop;
 import org.opentmf.query.tmf630.jpa.SimpleRichSortTermParser.ParsedTerm;
+import org.opentmf.query.tmf630.listquery.Tmf630ListQueryListener;
+import org.opentmf.query.tmf630.listquery.Tmf630ListQueryReporter;
 import org.opentmf.query.tmf630.paging.TmfSort;
 import org.opentmf.query.tmf630.paging.TmfSortTerm;
 import org.springframework.data.domain.Page;
@@ -69,11 +72,23 @@ public class Tmf630JpaCorrelatedSortExecutor {
 
   private final EntityManager entityManager;
   private final boolean nullsLast;
+  private final Tmf630ListQueryReporter reporter;
   private final AtomicInteger aliasCounter = new AtomicInteger();
 
   public Tmf630JpaCorrelatedSortExecutor(EntityManager entityManager, boolean nullsLast) {
+    this(entityManager, nullsLast, List.of());
+  }
+
+  /**
+   * As the two-argument constructor, telling {@code listeners} about each list's total-count query.
+   *
+   * @since 3.7.0
+   */
+  public Tmf630JpaCorrelatedSortExecutor(
+      EntityManager entityManager, boolean nullsLast, List<Tmf630ListQueryListener> listeners) {
     this.entityManager = entityManager;
     this.nullsLast = nullsLast;
+    this.reporter = new Tmf630ListQueryReporter(listeners);
   }
 
   /**
@@ -110,8 +125,19 @@ public class Tmf630JpaCorrelatedSortExecutor {
       contentQuery.offset(pageable.getOffset()).limit(pageable.getPageSize());
     }
     List<T> content = contentQuery.fetch();
+    long total = reporter.timeTotalCount(entityName(rootType), () -> fetchTotal(countQuery));
+    return new PageImpl<>(content, pageable, total);
+  }
+
+  private static long fetchTotal(JPAQuery<Long> countQuery) {
     Long total = countQuery.fetchOne();
-    return new PageImpl<>(content, pageable, total == null ? 0L : total);
+    return total == null ? 0L : total;
+  }
+
+  /** The JPA entity name: {@code @Entity(name)}, else the class's simple name. */
+  private static String entityName(Class<?> rootType) {
+    Entity entity = rootType.getAnnotation(Entity.class);
+    return entity == null || entity.name().isEmpty() ? rootType.getSimpleName() : entity.name();
   }
 
   private <T> List<OrderSpecifier<?>> buildOrderSpecifiers(

@@ -3,7 +3,10 @@ package org.opentmf.query.tmf630.jsonb;
 import java.util.List;
 import java.util.function.Function;
 import org.opentmf.query.tmf630.filtering.TmfFilteringException;
+import org.opentmf.query.tmf630.listquery.Tmf630ListQueryListener;
+import org.opentmf.query.tmf630.listquery.Tmf630ListQueryReporter;
 import org.opentmf.query.tmf630.paging.TmfSort;
+import org.opentmf.query.tmf630.paging.TmfSortTerm;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -40,16 +43,33 @@ public class Tmf630JsonbFilterExecutor {
   private final ObjectMapper objectMapper;
   private final JsonbEntityRegistry registry;
   private final JsonbSortBuilder sortBuilder;
+  private final Tmf630ListQueryReporter reporter;
 
   public Tmf630JsonbFilterExecutor(
       JdbcClient jdbcClient,
       ObjectMapper objectMapper,
       JsonbEntityRegistry registry,
       JsonbSortBuilder sortBuilder) {
+    this(jdbcClient, objectMapper, registry, sortBuilder, List.of());
+  }
+
+  /**
+   * As the four-argument constructor, telling {@code listeners} about each list's total-count query
+   * and about a sort no declared column serves.
+   *
+   * @since 3.7.0
+   */
+  public Tmf630JsonbFilterExecutor(
+      JdbcClient jdbcClient,
+      ObjectMapper objectMapper,
+      JsonbEntityRegistry registry,
+      JsonbSortBuilder sortBuilder,
+      List<Tmf630ListQueryListener> listeners) {
     this.jdbcClient = jdbcClient;
     this.objectMapper = objectMapper;
     this.registry = registry;
     this.sortBuilder = sortBuilder;
+    this.reporter = new Tmf630ListQueryReporter(listeners);
   }
 
   /**
@@ -100,6 +120,10 @@ public class Tmf630JsonbFilterExecutor {
       sql.append(" ").append(paging.sql());
     }
 
+    if (sortsOnUndeclaredPath(sort, metadata)) {
+      reporter.sortedOnUndeclaredPath(metadata.entityName());
+    }
+
     // Param binding order matches emission order: WHERE first, then ORDER BY
     // (correlated-sort terms bind their SQL/JSON path here), then LIMIT/OFFSET.
     JdbcClient.StatementSpec statement = jdbcClient.sql(sql.toString());
@@ -120,9 +144,21 @@ public class Tmf630JsonbFilterExecutor {
                     mergeAndDeserialize(rs.getString(payloadColumn), domainType, metadata))
             .list();
 
-    long total = runCount(tableName, effectiveWhere, hasWhere);
+    long total =
+        reporter.timeTotalCount(
+            metadata.entityName(), () -> runCount(tableName, effectiveWhere, hasWhere));
     Pageable effectivePageable = pageable == null ? Pageable.unpaged() : pageable;
     return new PageImpl<>(rows, effectivePageable, total);
+  }
+
+  /** Only a plain term on a {@link Tmf630JsonbColumn declared} path is ordered by a column. */
+  private static boolean sortsOnUndeclaredPath(TmfSort sort, JsonbEntityMetadata metadata) {
+    return sort != null
+        && sort.terms().stream()
+            .anyMatch(
+                term ->
+                    term.kind() != TmfSortTerm.Kind.PLAIN
+                        || metadata.declaredColumn(term.expression()).isEmpty());
   }
 
   private long runCount(String tableName, JsonbClause where, boolean hasWhere) {

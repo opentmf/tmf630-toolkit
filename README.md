@@ -117,6 +117,7 @@ server-side.
   - [15) Master-detail split — PostgreSQL JSONB](#15-master-detail-split--postgresql-jsonb)
   - [16) Entity versioning (TMF-630 Part 4 §2)](#16-entity-versioning-tmf-630-part-4-2)
   - [17) Undeclared query parameters (3.5.0)](#17-undeclared-query-parameters-350)
+  - [18) Meters for the queries behind a list (3.7.0)](#18-meters-for-the-queries-behind-a-list-370)
 - [Reference](#reference)
   - [Module layout](#module-layout)
   - [Configuration prefixes](#configuration-prefixes)
@@ -172,6 +173,10 @@ server-side.
   query parameters a hand-written read does not declare, derived from the handler
   signature, plus a handler ↔ OAS parity helper for contract tests. See
   [handbook §17](#17-undeclared-query-parameters-350).
+- **Meters for the queries behind a list (3.7.0)** — with a Micrometer `MeterRegistry`, a
+  timer for the total-count query of the lists the toolkit runs itself, and a counter of
+  JSONB lists sorted on a path no declared column serves. See
+  [handbook §18](#18-meters-for-the-queries-behind-a-list-370).
 - Works in both Spring Boot and plain Spring projects.
 
 ## Requirements
@@ -3390,6 +3395,77 @@ other check. `readYaml` needs SnakeYAML, which every Spring Boot application alr
 
 Only Spring MVC `@RequestMapping` handlers are judged. Functional endpoints, static
 resources and actuator endpoints are not `HandlerMethod`s and pass untouched.
+
+### 18) Meters for the queries behind a list (3.7.0)
+
+Every TMF-630 list answers `X-Total-Count`, so beside the page the matching rows have to be
+counted. On a large table that second query can cost more than the page itself. When the
+application has a Micrometer `MeterRegistry` bean, the toolkit records it. There is nothing to switch on,
+and without a registry nothing is registered. The statements sent to the database are the
+same either way.
+
+| Meter | Type | Tags | Records |
+| --- | --- | --- | --- |
+| `opentmf.tmf630.total.count.query` | timer | `entity`, `outcome` (`success` / `error`) | each total-count query |
+| `opentmf.tmf630.jsonb.undeclared.sorts` | counter | `entity` | each JSONB list sorted on a path without a declared column |
+
+In Prometheus they are `opentmf_tmf630_total_count_query_seconds_count`, `_sum` and `_max`,
+and `opentmf_tmf630_jsonb_undeclared_sorts_total`.
+
+#### Which lists are recorded
+
+The lists whose count the toolkit runs itself:
+
+- the correlated-sort executors, `Tmf630JpaCorrelatedSortExecutor` and
+  `Tmf630MongoCorrelatedSortExecutor`;
+- `Tmf630JsonbFilterExecutor`;
+- the child lists of `Tmf630JsonbSubResourceController` and `Tmf630MongoSubResourceController`.
+
+**A list read with `repository.findAll(predicate, pageable)` is not recorded.** Spring Data
+runs that count, and the toolkit sees only the finished page. Spring Boot's own timer
+`spring.data.repository.invocations` measures such a call as a whole, page and count together.
+
+#### The tags
+
+- `entity` comes from the application's code, never from a request, so the number of series is
+  bounded: at most two timers and one counter per entity, each created on its first event.
+  - JPA: the entity's name, `@Entity(name = …)`, else the class name.
+  - JSONB: the same, of the **row** entity. Two row entities may hold domain classes of the
+    same name.
+  - MongoDB: the document class's name. The collection name is not used, because it can be
+    computed per request.
+  - A child list: `<parent>.<field>`, for example `ProductOrderRow.productOrderItem`.
+- `outcome` is `error` when the count query threw, for example on a statement timeout. The
+  exception reaches the caller unchanged.
+
+The timer's own count is the number of lists asked with a total. It publishes no histogram;
+Spring Boot's `management.metrics.distribution.percentiles-histogram` adds one, and
+`management.metrics.enable.opentmf.tmf630.total.count.query: false` switches the meter off.
+
+#### Sorts without a declared column
+
+`opentmf.tmf630.jsonb.undeclared.sorts` counts a list once when at least one of its sort terms
+is not served by a
+[`@Tmf630JsonbColumn`](#a-payload-field-in-a-real-column-tmf630jsonbcolumn-since-360).
+PostgreSQL then sorts by a value it reads from every matching payload, unless an expression
+index serves the sort. So the counter shows where a declared column may help, not that a list
+was slow. A JSONPath or simple-rich sort is never served by a column and always counts.
+
+**Filters are not counted.** A filter reaches the executor as a finished SQL clause, which may
+also hold conditions the application added, and the clause does not say which paths it was
+built from.
+
+#### When it stays silent, and your own listener
+
+- With several `MeterRegistry` beans and no primary one, nothing is recorded, because there is
+  no telling which to use. Spring Boot Actuator makes its composite registry the primary one.
+- The meters live in `tmf630-toolkit-paging-sorting-autoconfigure`, which
+  `tmf630-toolkit-all` includes.
+- Implement `Tmf630ListQueryListener` as a bean to receive the same events yourself, with or
+  without Micrometer. It runs on the request's thread. What it throws is logged at `WARN` and
+  never fails the list.
+- An executor you construct yourself reports to nobody unless you pass the listeners to its new
+  constructor.
 
 ## Reference
 

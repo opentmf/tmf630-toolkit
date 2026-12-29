@@ -2,6 +2,31 @@
 
 All notable changes to `tmf630-toolkit` are documented in this file.
 
+## [3.7.0] - 2026-12-29
+
+### Added: meters for the queries behind a list
+
+- **A timer for the total-count query**, `opentmf.tmf630.total.count.query`, tagged `entity` and
+  `outcome` (`success` / `error`). It covers the lists whose count the toolkit runs itself: the
+  JPA and MongoDB correlated-sort executors, the JSONB filter executor and the child lists of both
+  sub-resource controllers. A count that fails is timed too, and its exception goes on unchanged. A
+  list read with `repository.findAll(predicate, pageable)` is not covered: Spring Data runs that
+  count.
+- **A counter of JSONB lists sorted on a path without a declared column**,
+  `opentmf.tmf630.jsonb.undeclared.sorts`, tagged `entity`. Filters are not counted.
+- **Nothing to switch on, nothing else changes.** The meters appear when the application has a
+  `MeterRegistry` bean, each on its first event; without one nothing is registered. The statements
+  sent to the database are the same with and without the meters. With several registries and no
+  primary one nothing is recorded. Every tag value comes from the application's code, never from a
+  request.
+- **`Tmf630ListQueryListener`**, an interface an application may implement as a bean to receive the
+  same events. What a listener throws is logged and never fails the list.
+- The existing constructors stay. `Tmf630JpaCorrelatedSortExecutor`,
+  `Tmf630MongoCorrelatedSortExecutor` and `Tmf630JsonbFilterExecutor` each gain one that takes the
+  listeners. The two sub-resource base classes take them through a setter Spring calls, so a
+  subclass does not change.
+- README §18.
+
 ## [3.6.0] - 2026-11-24
 
 ### Fixed (JPA): case-insensitive filters no longer depend on the JVM's default locale

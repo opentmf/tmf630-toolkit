@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.bson.Document;
+import org.opentmf.query.tmf630.listquery.Tmf630ListQueryListener;
+import org.opentmf.query.tmf630.listquery.Tmf630ListQueryReporter;
 import org.opentmf.query.tmf630.paging.TmfSort;
 import org.opentmf.query.tmf630.paging.TmfSortTerm;
 import org.springframework.data.domain.Page;
@@ -28,8 +30,22 @@ public class Tmf630MongoCorrelatedSortExecutor {
   private final MongoFieldResolver fieldResolver;
   private final MongoMappingContext mappingContext;
   private final QueryMapper queryMapper;
+  private final Tmf630ListQueryReporter reporter;
 
   public Tmf630MongoCorrelatedSortExecutor(MongoTemplate mongoTemplate, String defaultSimpleRichKey) {
+    this(mongoTemplate, defaultSimpleRichKey, List.of());
+  }
+
+  /**
+   * As the two-argument constructor, telling {@code listeners} about each list's total-count query.
+   *
+   * @since 3.7.0
+   */
+  public Tmf630MongoCorrelatedSortExecutor(
+      MongoTemplate mongoTemplate,
+      String defaultSimpleRichKey,
+      List<Tmf630ListQueryListener> listeners) {
+    this.reporter = new Tmf630ListQueryReporter(listeners);
     this.mongoTemplate = mongoTemplate;
     this.jsonPathParser = new JsonPathSortParser();
     this.simpleRichParser = new SimpleRichSortParser(defaultSimpleRichKey);
@@ -54,7 +70,10 @@ public class Tmf630MongoCorrelatedSortExecutor {
     String collectionName = mongoTemplate.getCollectionName(entityClass);
 
     List<AggregationOperation> matchStages = buildMatchStages(entityClass, filter);
-    long total = count(matchStages, collectionName);
+    // the class, not the collection: a collection name may be computed per request
+    long total =
+        reporter.timeTotalCount(
+            entityClass.getSimpleName(), () -> count(matchStages, collectionName));
 
     List<AggregationOperation> stages = new ArrayList<>(matchStages);
 
