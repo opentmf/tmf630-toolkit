@@ -16,6 +16,7 @@ import org.hibernate.resource.jdbc.spi.StatementInspector;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.opentmf.query.tmf630.jpa.it.NamedEntity;
 import org.opentmf.query.tmf630.jpa.it.SortableParent;
 import org.opentmf.query.tmf630.jpa.it.SortableParentRepository;
 import org.opentmf.query.tmf630.paging.TmfSort;
@@ -75,10 +76,18 @@ class Tmf630JpaTotalCountMeterIT {
     executor.findAll(SortableParent.class, null, TmfSort.empty(), PAGE);
 
     assertThat(page.getTotalElements()).isEqualTo(2);
-    Timer timer = meters.get(TIMER).tag("entity", "SortableParent").tag("outcome", "success").timer();
+    Timer timer = timer("success");
     assertThat(timer.count()).isEqualTo(2);
     assertThat(timer.totalTime(TimeUnit.NANOSECONDS)).isPositive();
     assertThat(opentmfMeters()).hasSize(1);
+  }
+
+  @Test
+  @DisplayName("an entity that names itself is timed under that name")
+  void timedByTheConfiguredName() {
+    executor.findAll(NamedEntity.class, null, TmfSort.empty(), PAGE);
+
+    assertThat(meters.get(TIMER).tag("entity", "Renamed").timer().count()).isEqualTo(1);
   }
 
   @Test
@@ -90,8 +99,7 @@ class Tmf630JpaTotalCountMeterIT {
         .rootCause()
         .hasMessageContaining("division by zero");
 
-    assertThat(meters.get(TIMER).tag("entity", "SortableParent").tag("outcome", "error").timer().count())
-        .isEqualTo(1);
+    assertThat(timer("error").count()).isEqualTo(1);
     assertThat(opentmfMeters()).hasSize(1);
   }
 
@@ -106,6 +114,10 @@ class Tmf630JpaTotalCountMeterIT {
 
     assertThat(metered).hasSize(2).isEqualTo(Statements.SENT);
     assertThat(metered.get(1)).startsWith("select count(");
+  }
+
+  private Timer timer(String outcome) {
+    return meters.get(TIMER).tag("entity", "SortableParent").tag("outcome", outcome).timer();
   }
 
   private List<Meter> opentmfMeters() {

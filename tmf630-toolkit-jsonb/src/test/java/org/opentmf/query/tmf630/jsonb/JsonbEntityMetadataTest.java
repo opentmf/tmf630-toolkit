@@ -3,6 +3,7 @@ package org.opentmf.query.tmf630.jsonb;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
@@ -103,6 +104,29 @@ class JsonbEntityMetadataTest {
         .isInstanceOf(Tmf630JsonbConfigurationException.class)
         .hasMessageContaining("table name 'message m' is not one table reference")
         .hasMessageContaining("whitespace outside double quotes");
+  }
+
+  @Test
+  @DisplayName("the entity's name is @Entity(name), else the row class's simple name")
+  void entityNameIsTheJpaName() {
+    assertThat(JsonbEntityMetadata.of(RenamedRow.class).entityName()).isEqualTo("Renamed");
+    assertThat(JsonbEntityMetadata.of(UnnamedEntityRow.class).entityName())
+        .isEqualTo("UnnamedEntityRow");
+    assertThat(JsonbEntityMetadata.of(MinimalRow.class).entityName()).isEqualTo("MinimalRow");
+  }
+
+  @Entity(name = "Renamed")
+  @Tmf630JsonbBacked(domainType = MinimalDomain.class)
+  static class RenamedRow {
+    @Id String id;
+    String payload;
+  }
+
+  @Entity
+  @Tmf630JsonbBacked(domainType = MinimalDomain.class)
+  static class UnnamedEntityRow {
+    @Id String id;
+    String payload;
   }
 
   @Table(name = "\"CommunicationMessage\"")

@@ -95,7 +95,10 @@ public abstract class Tmf630MongoSubResourceController<C, P> {
   public Page<C> listChildren(@PathVariable("parentId") String parentId, Pageable pageable) {
     MongoSplitCollectionMetadata split = resolveSplit();
     Query base = new Query(Criteria.where(split.parentIdField()).is(parentId));
-    long total = mongoOperations.count(base, split.childCollection());
+    long total =
+        reporter.timeTotalCount(
+            parentType.getSimpleName() + "." + split.fieldName(),
+            () -> mongoOperations.count(base, split.childCollection()));
     Query paged =
         Query.of(base)
             .with(Sort.by(Sort.Order.asc(split.itemOrderField())))

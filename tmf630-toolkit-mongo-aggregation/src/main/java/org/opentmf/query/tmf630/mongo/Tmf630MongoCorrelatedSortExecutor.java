@@ -70,7 +70,10 @@ public class Tmf630MongoCorrelatedSortExecutor {
     String collectionName = mongoTemplate.getCollectionName(entityClass);
 
     List<AggregationOperation> matchStages = buildMatchStages(entityClass, filter);
-    long total = count(matchStages, collectionName);
+    // the class, not the collection: a collection name may be computed per request
+    long total =
+        reporter.timeTotalCount(
+            entityClass.getSimpleName(), () -> count(matchStages, collectionName));
 
     List<AggregationOperation> stages = new ArrayList<>(matchStages);
 

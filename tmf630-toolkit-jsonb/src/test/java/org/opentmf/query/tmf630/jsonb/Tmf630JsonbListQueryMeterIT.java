@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.opentmf.query.tmf630.exception.TmfPagingException;
 import org.opentmf.query.tmf630.jsonb.it.DeclaredMessage;
 import org.opentmf.query.tmf630.jsonb.it.DeclaredMessageRow;
 import org.opentmf.query.tmf630.jsonb.it.SplitOrderItemSubController;
@@ -59,6 +60,7 @@ class Tmf630JsonbListQueryMeterIT {
   private static final String TIMER = "opentmf.tmf630.total.count.query";
   private static final String SORTS = "opentmf.tmf630.jsonb.undeclared.sorts";
   private static final PageRequest PAGE = PageRequest.of(0, 1);
+  private static final TmfSort UNSORTED = TmfSort.empty();
   private static final JsonbClause SENT = JsonbClause.of("payload->>'state' = ?", "SENT");
 
   @Autowired private JdbcClient jdbc;
@@ -95,8 +97,8 @@ class Tmf630JsonbListQueryMeterIT {
   @Test
   @DisplayName("each list is timed once, by the row entity's name")
   void timedOncePerList() {
-    Page<DeclaredMessage> page = list(executor, SENT, TmfSort.empty());
-    list(executor, null, TmfSort.empty());
+    Page<DeclaredMessage> page = list(executor, SENT, UNSORTED);
+    list(executor, null, UNSORTED);
 
     assertThat(page.getTotalElements()).isEqualTo(2);
     Timer timer = timer("DeclaredMessageRow", "success");
@@ -120,7 +122,7 @@ class Tmf630JsonbListQueryMeterIT {
   void aFailedCountIsTimedAndRethrown() {
     statements.failCounts = true;
 
-    assertThatThrownBy(() -> list(executor, SENT, TmfSort.empty())).isSameAs(Statements.TIMEOUT);
+    assertThatThrownBy(() -> list(executor, SENT, UNSORTED)).isSameAs(Statements.TIMEOUT);
     assertThatThrownBy(() -> children.listChildren("P", PAGE)).isSameAs(Statements.TIMEOUT);
 
     assertThat(timer("DeclaredMessageRow", "error").count()).isEqualTo(1);
@@ -135,8 +137,7 @@ class Tmf630JsonbListQueryMeterIT {
     assertThat(undeclaredSorts()).isEqualTo(1);
     list(executor, null, sort(plain("owner"), plain("state"), plain("id")));
     assertThat(undeclaredSorts()).isEqualTo(2);
-    list(executor, null, sort(new TmfSortTerm(
-        Sort.Direction.ASC, TmfSortTerm.Kind.JSONPATH, "$.state")));
+    list(executor, null, sort(rich("notes[*].text")));
     assertThat(undeclaredSorts()).isEqualTo(3);
   }
 
@@ -144,10 +145,21 @@ class Tmf630JsonbListQueryMeterIT {
   @DisplayName("a declared path, no sort at all and a filter on an undeclared path are not counted")
   void doesNotCountWhatIsNotAnUndeclaredSort() {
     list(executor, null, sort(plain("sendTime"), plain("owner")));
-    list(executor, SENT, TmfSort.empty());
+    list(executor, SENT, UNSORTED);
     list(executor, SENT, null);
 
     assertThat(meters.find(SORTS).counters()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("a sort the toolkit refuses sends nothing, so nothing is counted or timed")
+  void aRefusedSortIsNotCounted() {
+    TmfSort refused = sort(rich("$.state"));
+
+    assertThatThrownBy(() -> list(executor, null, refused)).isInstanceOf(TmfPagingException.class);
+
+    assertThat(opentmfMeters()).isEmpty();
+    assertThat(statements.sent).isEmpty();
   }
 
   @Test
@@ -184,6 +196,10 @@ class Tmf630JsonbListQueryMeterIT {
     return new TmfSortTerm(Sort.Direction.ASC, TmfSortTerm.Kind.PLAIN, field);
   }
 
+  private static TmfSortTerm rich(String path) {
+    return new TmfSortTerm(Sort.Direction.ASC, TmfSortTerm.Kind.JSONPATH, path);
+  }
+
   private Timer timer(String entity, String outcome) {
     return meters.get(TIMER).tag("entity", entity).tag("outcome", outcome).timer();
   }
@@ -199,7 +215,7 @@ class Tmf630JsonbListQueryMeterIT {
         .toList();
   }
 
-  /** Wraps the application's {@link JdbcClient}: records each statement, on demand fails a count. */
+  /** Records each statement of the application's {@link JdbcClient}; on demand fails a count. */
   static class Statements implements BeanPostProcessor {
     static final QueryTimeoutException TIMEOUT = new QueryTimeoutException("statement timeout");
 

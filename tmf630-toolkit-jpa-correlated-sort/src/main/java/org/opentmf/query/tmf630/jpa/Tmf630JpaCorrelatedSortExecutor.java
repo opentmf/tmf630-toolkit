@@ -15,6 +15,7 @@ import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.JPQLQuery;
 import com.querydsl.jpa.impl.JPAQuery;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
@@ -124,8 +125,19 @@ public class Tmf630JpaCorrelatedSortExecutor {
       contentQuery.offset(pageable.getOffset()).limit(pageable.getPageSize());
     }
     List<T> content = contentQuery.fetch();
+    long total = reporter.timeTotalCount(entityName(rootType), () -> fetchTotal(countQuery));
+    return new PageImpl<>(content, pageable, total);
+  }
+
+  private static long fetchTotal(JPAQuery<Long> countQuery) {
     Long total = countQuery.fetchOne();
-    return new PageImpl<>(content, pageable, total == null ? 0L : total);
+    return total == null ? 0L : total;
+  }
+
+  /** The JPA entity name: {@code @Entity(name)}, else the class's simple name. */
+  private static String entityName(Class<?> rootType) {
+    Entity entity = rootType.getAnnotation(Entity.class);
+    return entity == null || entity.name().isEmpty() ? rootType.getSimpleName() : entity.name();
   }
 
   private <T> List<OrderSpecifier<?>> buildOrderSpecifiers(

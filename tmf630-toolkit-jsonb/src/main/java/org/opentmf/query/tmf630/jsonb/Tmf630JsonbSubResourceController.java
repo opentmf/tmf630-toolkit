@@ -96,8 +96,11 @@ public abstract class Tmf630JsonbSubResourceController<C, P> {
   @Tmf630Response
   @SuppressWarnings("java:S6856") // {parentId} is declared on the concrete subclass @RequestMapping, not visible here
   public Page<C> listChildren(@PathVariable("parentId") String parentId, Pageable pageable) {
-    JsonbSplitCollectionMetadata split = requireSplitMetadata();
-    long total = countChildren(split, parentId);
+    JsonbEntityMetadata parent = requireParentMetadata();
+    JsonbSplitCollectionMetadata split = requireSplitMetadata(parent);
+    long total =
+        reporter.timeTotalCount(
+            parent.entityName() + "." + split.fieldName(), () -> countChildren(split, parentId));
     Pageable effectivePageable = pageable == null ? Pageable.unpaged() : pageable;
     if (total == 0L) {
       return new PageImpl<>(List.of(), effectivePageable, 0L);
@@ -116,7 +119,7 @@ public abstract class Tmf630JsonbSubResourceController<C, P> {
   @SuppressWarnings("java:S6856") // {parentId} is declared on the concrete subclass @RequestMapping, not visible here
   public ResponseEntity<C> getChild(
       @PathVariable("parentId") String parentId, @PathVariable("itemId") String itemId) {
-    JsonbSplitCollectionMetadata split = requireSplitMetadata();
+    JsonbSplitCollectionMetadata split = requireSplitMetadata(requireParentMetadata());
     Optional<String> payloadJson =
         jdbcClient
             .sql(
@@ -139,15 +142,17 @@ public abstract class Tmf630JsonbSubResourceController<C, P> {
         .orElseGet(() -> ResponseEntity.notFound().build());
   }
 
-  private JsonbSplitCollectionMetadata requireSplitMetadata() {
-    JsonbEntityMetadata parentMetadata =
-        registry
-            .forDomainType(parentType)
-            .orElseThrow(
-                () ->
-                    new TmfFilteringException(
-                        "No @Tmf630JsonbBacked row entity registered for parent domain: "
-                            + parentType.getName()));
+  private JsonbEntityMetadata requireParentMetadata() {
+    return registry
+        .forDomainType(parentType)
+        .orElseThrow(
+            () ->
+                new TmfFilteringException(
+                    "No @Tmf630JsonbBacked row entity registered for parent domain: "
+                        + parentType.getName()));
+  }
+
+  private JsonbSplitCollectionMetadata requireSplitMetadata(JsonbEntityMetadata parentMetadata) {
     return parentMetadata.splitCollections().stream()
         .filter(s -> s.childType().equals(childType))
         .findFirst()

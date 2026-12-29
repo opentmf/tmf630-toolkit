@@ -142,6 +142,19 @@ class Tmf630ListQueryMetricsTest {
   }
 
   @Test
+  @DisplayName("the registry is looked up on the first list, so it may itself need the listener")
+  void looksTheRegistryUpLate() {
+    runner
+        .withUserConfiguration(RegistryNeedingTheListener.class)
+        .run(
+            context -> {
+              count(context, "Order", 10, false);
+              assertThat(context.getBean(MeterRegistry.class).get(TIMER).timer().count())
+                  .isEqualTo(1);
+            });
+  }
+
+  @Test
   @DisplayName("without Micrometer on the class path there is no listener and the context starts")
   void absentWithoutMicrometer() {
     runner
@@ -169,6 +182,15 @@ class Tmf630ListQueryMetricsTest {
   static class OneRegistry {
     @Bean
     MeterRegistry meterRegistry() {
+      return new SimpleMeterRegistry();
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  static class RegistryNeedingTheListener {
+    @Bean
+    MeterRegistry meterRegistry(Tmf630ListQueryListener listener) {
+      assertThat(listener).isNotNull();
       return new SimpleMeterRegistry();
     }
   }

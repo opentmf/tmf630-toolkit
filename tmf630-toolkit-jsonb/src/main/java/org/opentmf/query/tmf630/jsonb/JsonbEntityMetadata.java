@@ -1,6 +1,7 @@
 package org.opentmf.query.tmf630.jsonb;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
@@ -84,6 +85,16 @@ public record JsonbEntityMetadata(
     Assert.notNull(auditColumns, "auditColumns must not be null");
     splitCollections = splitCollections == null ? List.of() : List.copyOf(splitCollections);
     declaredColumns = declaredColumns == null ? List.of() : List.copyOf(declaredColumns);
+  }
+
+  /**
+   * The row entity's JPA name: {@code @Entity(name)}, else the class's simple name.
+   *
+   * @since 3.7.0
+   */
+  public String entityName() {
+    Entity entity = rowType.getAnnotation(Entity.class);
+    return entity == null || entity.name().isEmpty() ? rowType.getSimpleName() : entity.name();
   }
 
   /** The column declared for the domain path {@code path}, if any ({@link Tmf630JsonbColumn}). */
