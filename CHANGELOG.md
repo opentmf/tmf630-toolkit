@@ -2,7 +2,7 @@
 
 All notable changes to `tmf630-toolkit` are documented in this file.
 
-## [3.7.0] - 2026-12-29
+## [3.7.0] - 2026-12-30
 
 ### Added: meters for the queries behind a list
 
